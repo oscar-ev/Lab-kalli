@@ -1,0 +1,1022 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pentest com Kali Linux no Docker</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;600;700;900&family=Exo+2:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:        #070a0f;
+    --surface:   #0d1219;
+    --card:      #111820;
+    --border:    #1a2535;
+    --border2:   #243040;
+    --text:      #cdd9e5;
+    --muted:     #637083;
+    --dim:       #3d4f62;
+    --green:     #39d353;
+    --green2:    #1f7a32;
+    --cyan:      #58d6e8;
+    --red:       #ff4d6a;
+    --orange:    #ff8c42;
+    --yellow:    #ffd166;
+    --blue:      #4d9fff;
+    --lilac:     #b48ead;
+    --prompt:    #39d353;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Exo 2', sans-serif;
+    min-height: 100vh;
+    padding-bottom: 80px;
+    position: relative;
+    overflow-x: hidden;
+  }
+
+  /* scanline overlay */
+  body::before {
+    content: '';
+    position: fixed; inset: 0; pointer-events: none; z-index: 999;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,.08) 2px,
+      rgba(0,0,0,.08) 4px
+    );
+  }
+
+  /* ── HERO ── */
+  .hero {
+    position: relative; overflow: hidden;
+    padding: 56px 40px 48px;
+    border-bottom: 1px solid var(--border);
+    background: radial-gradient(ellipse 100% 80% at 60% 0%, rgba(57,211,83,.07) 0%, transparent 60%),
+                radial-gradient(ellipse 60% 40% at 20% 100%, rgba(255,77,106,.05) 0%, transparent 60%),
+                var(--bg);
+  }
+  .hero-grid {
+    position: absolute; inset: 0; pointer-events: none;
+    background-image:
+      linear-gradient(rgba(57,211,83,.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(57,211,83,.05) 1px, transparent 1px);
+    background-size: 48px 48px;
+  }
+  .hero-scan {
+    position: absolute; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, transparent, rgba(57,211,83,.6), transparent);
+    animation: scandown 4s linear infinite;
+    pointer-events: none;
+  }
+  @keyframes scandown { 0%{top:-2px} 100%{top:100%} }
+
+  .hero-inner { position: relative; max-width: 920px; margin: 0 auto; }
+
+  .hero-badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: rgba(57,211,83,.08); border: 1px solid rgba(57,211,83,.25);
+    color: var(--green); font-size: .7rem; font-family: 'Share Tech Mono', monospace;
+    padding: 5px 14px; border-radius: 3px; letter-spacing: .12em; margin-bottom: 20px;
+    text-transform: uppercase;
+  }
+  .blink { animation: blink .8s step-end infinite; }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+
+  .hero h1 {
+    font-family: 'Orbitron', sans-serif;
+    font-size: clamp(1.6rem, 4.5vw, 3rem);
+    font-weight: 900; line-height: 1.1; letter-spacing: .04em;
+    margin-bottom: 16px;
+  }
+  .hero h1 .g { color: var(--green); }
+  .hero h1 .r { color: var(--red); }
+  .hero p { color: var(--muted); font-size: 1rem; max-width: 580px; line-height: 1.65; }
+
+  .hero-stats {
+    display: flex; gap: 16px; flex-wrap: wrap; margin-top: 30px;
+  }
+  .stat {
+    background: var(--surface); border: 1px solid var(--border);
+    padding: 10px 18px; border-radius: 4px;
+    display: flex; align-items: center; gap: 10px; font-size: .82rem;
+  }
+  .stat .ico { font-size: 1.1rem; }
+  .stat strong { color: var(--text); font-weight: 600; }
+  .stat span { color: var(--muted); }
+
+  /* ── AVISO ── */
+  .aviso-legal {
+    max-width: 920px; margin: 32px auto 0; padding: 0 24px;
+  }
+  .aviso-box {
+    background: rgba(255,77,106,.06); border: 1px solid rgba(255,77,106,.3);
+    border-left: 4px solid var(--red);
+    border-radius: 6px; padding: 16px 20px;
+    font-size: .85rem; line-height: 1.65; color: #e0c0c5;
+  }
+  .aviso-box strong {
+    color: var(--red); font-family: 'Share Tech Mono', monospace;
+    font-size: .72rem; letter-spacing: .1em; display: block; margin-bottom: 6px;
+  }
+  .aviso-box ul { margin: 8px 0 0 18px; display: flex; flex-direction: column; gap: 4px; }
+
+  /* ── LAYOUT ── */
+  .container { max-width: 920px; margin: 0 auto; padding: 0 24px; }
+
+  /* ── SECTION TITLE ── */
+  .section-title {
+    font-family: 'Orbitron', sans-serif; font-size: .75rem; font-weight: 700;
+    letter-spacing: .2em; text-transform: uppercase;
+    color: var(--green); margin: 48px 0 20px;
+    display: flex; align-items: center; gap: 12px;
+  }
+  .section-title::after {
+    content: ''; flex: 1; height: 1px;
+    background: linear-gradient(90deg, var(--border2), transparent);
+  }
+
+  /* ── ACTIVITY CARD ── */
+  .act {
+    border: 1px solid var(--border); border-radius: 8px;
+    overflow: hidden; background: var(--card); margin-bottom: 40px;
+    transition: border-color .25s;
+  }
+  .act:hover { border-color: rgba(57,211,83,.3); }
+
+  .act-header {
+    padding: 22px 26px 18px; border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    display: flex; align-items: flex-start; gap: 16px; flex-wrap: wrap;
+  }
+  .act-num {
+    font-family: 'Orbitron', sans-serif; font-size: .75rem; font-weight: 700;
+    color: var(--green); background: rgba(57,211,83,.08);
+    border: 1px solid rgba(57,211,83,.25); padding: 6px 12px;
+    border-radius: 3px; letter-spacing: .1em; flex-shrink: 0; margin-top: 2px;
+  }
+  .act-info { flex: 1; min-width: 200px; }
+  .act-info h2 { font-size: 1.15rem; font-weight: 700; margin-bottom: 6px; }
+  .act-info p { color: var(--muted); font-size: .87rem; line-height: 1.55; }
+  .act-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .tag {
+    font-family: 'Share Tech Mono', monospace; font-size: .67rem;
+    padding: 3px 10px; border-radius: 3px; letter-spacing: .04em;
+  }
+  .tg { background: rgba(57,211,83,.08);  border: 1px solid rgba(57,211,83,.2);  color: var(--green); }
+  .tc { background: rgba(88,214,232,.08); border: 1px solid rgba(88,214,232,.2); color: var(--cyan); }
+  .tr { background: rgba(255,77,106,.08); border: 1px solid rgba(255,77,106,.2); color: var(--red); }
+  .to { background: rgba(255,140,66,.08); border: 1px solid rgba(255,140,66,.2); color: var(--orange); }
+  .ty { background: rgba(255,209,102,.08);border: 1px solid rgba(255,209,102,.2);color: var(--yellow); }
+
+  .time-tag {
+    font-family: 'Share Tech Mono', monospace; font-size: .72rem;
+    padding: 6px 14px; border-radius: 20px; white-space: nowrap;
+    align-self: flex-start;
+    background: rgba(57,211,83,.08); border: 1px solid rgba(57,211,83,.2); color: var(--green);
+  }
+
+  .act-body { padding: 26px; }
+
+  /* ── OBJECTIVE ── */
+  .obj {
+    background: rgba(88,214,232,.05); border: 1px solid rgba(88,214,232,.15);
+    border-left: 3px solid var(--cyan);
+    border-radius: 6px; padding: 13px 17px; margin-bottom: 26px;
+    font-size: .87rem; line-height: 1.6; color: #b8d4db;
+  }
+  .obj strong {
+    color: var(--cyan); font-family: 'Share Tech Mono', monospace;
+    font-size: .7rem; letter-spacing: .1em; display: block; margin-bottom: 4px;
+  }
+
+  /* ── STEP ── */
+  .step { margin-bottom: 30px; }
+  .step-hdr { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .step-n {
+    font-family: 'Share Tech Mono', monospace; font-size: .7rem; color: var(--green);
+    background: rgba(57,211,83,.08); border: 1px solid rgba(57,211,83,.2);
+    padding: 3px 9px; border-radius: 3px; flex-shrink: 0;
+  }
+  .step-t { font-weight: 600; font-size: .95rem; }
+
+  /* ── TERMINAL ── */
+  .term {
+    background: #020609; border: 1px solid var(--border2);
+    border-radius: 6px; overflow: hidden;
+    font-family: 'Share Tech Mono', monospace; font-size: .8rem;
+    margin-bottom: 8px;
+  }
+  .term-bar {
+    background: #0d1219; border-bottom: 1px solid var(--border);
+    padding: 7px 14px; display: flex; align-items: center; gap: 8px;
+  }
+  .dots { display: flex; gap: 5px; }
+  .dot { width:9px;height:9px;border-radius:50%; }
+  .dot.r{background:#ff5f57}.dot.y{background:#febc2e}.dot.g{background:#28c840}
+  .term-bar span { color: var(--dim); font-size: .67rem; flex:1; text-align:center; letter-spacing:.08em; }
+  .term-body { padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; }
+
+  .cb { display: flex; flex-direction: column; gap: 3px; }
+  .cl { display: flex; align-items: flex-start; gap: 8px; }
+  .pr { color: var(--prompt); user-select: none; flex-shrink: 0; padding-top: 1px; }
+  .cm { color: #cdd9e5; line-height: 1.5; word-break: break-all; }
+  .cm .kw  { color: #58d6e8; }
+  .cm .sub { color: var(--green); }
+  .cm .fl  { color: var(--yellow); }
+  .cm .val { color: #89b4fa; }
+  .cm .ip  { color: var(--orange); }
+  .cm .cmt { color: #2d4055; font-style: italic; }
+
+  .desc {
+    color: var(--muted); font-size: .78rem; line-height: 1.55;
+    padding: 8px 12px; background: rgba(255,255,255,.02);
+    border-radius: 5px; border-left: 2px solid var(--border2);
+    margin-top: 3px;
+  }
+  .desc .hi { color: var(--text); font-weight: 600; }
+  .desc .g  { color: var(--green); font-weight: 600; }
+  .desc .c  { color: var(--cyan); font-weight: 600; }
+  .desc .o  { color: var(--orange); font-weight: 600; }
+
+  .out { color: var(--dim); font-size: .76rem; line-height: 1.55; padding-left: 4px; }
+  .out.g { color: var(--green2); }
+  .out.c { color: #2e7a87; }
+  .out.y { color: #8a6e20; }
+  .out.r { color: #8a2030; }
+
+  /* ── TIPS ── */
+  .tip {
+    background: rgba(255,209,102,.05); border: 1px solid rgba(255,209,102,.18);
+    border-left: 3px solid var(--yellow);
+    border-radius: 6px; padding: 11px 15px; margin-top: 12px;
+    font-size: .81rem; color: #cfc090; line-height: 1.55;
+  }
+  .tip strong {
+    color: var(--yellow); font-family: 'Share Tech Mono', monospace;
+    font-size: .7rem; letter-spacing: .08em; display: block; margin-bottom: 3px;
+  }
+  .warn {
+    background: rgba(255,77,106,.05); border: 1px solid rgba(255,77,106,.2);
+    border-left: 3px solid var(--red);
+    border-radius: 6px; padding: 11px 15px; margin-top: 12px;
+    font-size: .81rem; color: #d0a0a8; line-height: 1.55;
+  }
+  .warn strong {
+    color: var(--red); font-family: 'Share Tech Mono', monospace;
+    font-size: .7rem; letter-spacing: .08em; display: block; margin-bottom: 3px;
+  }
+
+  hr.div { border: none; border-top: 1px solid var(--border); margin: 24px 0; }
+
+  /* ── PORT TABLE ── */
+  .port-table { width: 100%; border-collapse: collapse; font-size: .8rem; margin-top: 12px; }
+  .port-table th {
+    background: var(--surface); color: var(--cyan); font-family: 'Share Tech Mono', monospace;
+    font-size: .68rem; letter-spacing: .1em; text-align: left;
+    padding: 9px 12px; border: 1px solid var(--border2);
+  }
+  .port-table td {
+    padding: 8px 12px; border: 1px solid var(--border);
+    color: var(--muted); vertical-align: top; line-height: 1.45;
+  }
+  .port-table tr:hover td { background: rgba(57,211,83,.03); }
+  .port-table td:first-child { font-family: 'Share Tech Mono', monospace; color: var(--orange); font-weight: 600; }
+  .port-table td:nth-child(2) { color: var(--yellow); }
+  .port-table .vuln { color: var(--red); font-size: .75rem; }
+  .port-table .safe { color: var(--green); font-size: .75rem; }
+  .port-table .warn-text { color: var(--orange); font-size: .75rem; }
+
+  /* ── REPORT TEMPLATE ── */
+  .report {
+    border: 1px solid var(--border2); border-radius: 8px;
+    overflow: hidden; margin-top: 16px;
+  }
+  .report-header {
+    background: linear-gradient(135deg, #0d1a10, #111820);
+    border-bottom: 1px solid var(--border2);
+    padding: 20px 24px; display: flex; align-items: center; gap: 16px;
+  }
+  .report-header .shield {
+    font-size: 2.2rem; filter: drop-shadow(0 0 8px rgba(57,211,83,.4));
+  }
+  .report-header h3 {
+    font-family: 'Orbitron', sans-serif; font-size: .85rem;
+    font-weight: 700; letter-spacing: .1em; color: var(--green); margin-bottom: 2px;
+  }
+  .report-header p { color: var(--muted); font-size: .78rem; }
+
+  .report-body { padding: 22px 24px; }
+  .report-section { margin-bottom: 22px; }
+  .report-section h4 {
+    font-family: 'Share Tech Mono', monospace; font-size: .72rem;
+    letter-spacing: .12em; color: var(--cyan); margin-bottom: 10px;
+    text-transform: uppercase; display: flex; align-items: center; gap: 8px;
+  }
+  .report-section h4::after { content:''; flex:1; height:1px; background: var(--border); }
+
+  .field {
+    margin-bottom: 10px;
+  }
+  .field label {
+    display: block; font-size: .72rem; color: var(--dim);
+    font-family: 'Share Tech Mono', monospace; letter-spacing: .06em;
+    margin-bottom: 4px; text-transform: uppercase;
+  }
+  .field-box {
+    background: var(--surface); border: 1px solid var(--border2);
+    border-radius: 4px; padding: 10px 13px;
+    font-size: .82rem; color: var(--muted); line-height: 1.5;
+    min-height: 36px;
+  }
+  .field-box.tall { min-height: 80px; }
+  .field-box.placeholder { color: var(--border2); font-style: italic; font-size: .78rem; }
+
+  .severity-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .sev {
+    padding: 5px 14px; border-radius: 3px; font-size: .73rem;
+    font-family: 'Share Tech Mono', monospace; letter-spacing: .06em; cursor: default;
+  }
+  .sev.crit { background: rgba(255,77,106,.15); border: 1px solid rgba(255,77,106,.3); color: var(--red); }
+  .sev.high { background: rgba(255,140,66,.15); border: 1px solid rgba(255,140,66,.3); color: var(--orange); }
+  .sev.med  { background: rgba(255,209,102,.15);border: 1px solid rgba(255,209,102,.3);color: var(--yellow); }
+  .sev.low  { background: rgba(57,211,83,.15);  border: 1px solid rgba(57,211,83,.3);  color: var(--green); }
+  .sev.info { background: rgba(88,214,232,.15); border: 1px solid rgba(88,214,232,.3); color: var(--cyan); }
+
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media(max-width:600px){ .grid2{ grid-template-columns:1fr; } }
+
+  /* ── CHECKLIST ── */
+  .cl-list { list-style: none; display: flex; flex-direction: column; gap: 7px; margin-top: 10px; }
+  .cl-list li { display: flex; align-items: flex-start; gap: 10px; font-size: .86rem; color: var(--muted); line-height: 1.5; }
+  .cl-list li::before { content:'□'; color: var(--border2); font-size:1rem; flex-shrink:0; margin-top:-1px; font-family:'Share Tech Mono',monospace; }
+  .cl-list li span { color: var(--text); }
+
+  /* ── FOOTER ── */
+  .footer {
+    margin-top: 64px; text-align: center; padding-top: 28px;
+    border-top: 1px solid var(--border);
+    font-family: 'Share Tech Mono', monospace; font-size: .72rem; color: var(--dim);
+  }
+  .footer span { color: var(--green); }
+</style>
+</head>
+<body>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-grid"></div>
+  <div class="hero-scan"></div>
+  <div class="hero-inner">
+    <div class="hero-badge"><span class="blink">▮</span> AUTHORIZED · EDUCATIONAL LAB · CONTROLLED ENV</div>
+    <h1><span class="g">Pentest</span> com <span class="r">Kali Linux</span> no Docker</h1>
+    <p>Atividade prática com ambiente isolado: suba o lab completo com um único comando, explore ferramentas reais de segurança e entregue um relatório profissional.</p>
+    <div class="hero-stats">
+      <div class="stat"><span class="ico">🐉</span><strong>Kali Linux</strong><span>container oficial</span></div>
+      <div class="stat"><span class="ico">🎯</span><strong>DVWA + Metasploitable</strong><span>alvos vulneráveis</span></div>
+      <div class="stat"><span class="ico">📋</span><strong>Relatório</strong><span>template profissional</span></div>
+      <div class="stat"><span class="ico">⏱</span><strong>~90 min</strong><span>tempo total</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="aviso-legal">
+  <div class="aviso-box">
+    <strong>⚠️ TERMO DE USO — LEIA ANTES DE INICIAR</strong>
+    As ferramentas desta atividade só devem ser usadas no ambiente isolado montado nesta aula. É expressamente proibido:
+    <ul>
+      <li>Varrer redes externas, mesmo institucionais, sem contrato de pentest assinado</li>
+      <li>Usar as ferramentas fora do ambiente de laboratório desta atividade</li>
+      <li>Compartilhar resultados de varreduras fora do contexto acadêmico</li>
+    </ul>
+    O uso indevido configura crime pela <strong>Lei 12.737/2012 (Lei Carolina Dieckmann)</strong> e Art. 154-A do Código Penal.
+  </div>
+</div>
+
+<div class="container">
+
+<!-- ═══════════ ARQUITETURA DO LAB ═══════════ -->
+<div class="section-title">ARQUITETURA DO LABORATÓRIO</div>
+
+<div class="act">
+  <div class="act-header">
+    <div class="act-num">LAB</div>
+    <div class="act-info">
+      <h2>Ambiente Isolado — Rede Docker Interna</h2>
+      <p>Todos os containers rodam na mesma rede virtual isolada. Nenhum tráfego sai para a internet durante os testes.</p>
+      <div class="act-tags">
+        <span class="tag tg">docker network</span>
+        <span class="tag tc">kali linux</span>
+        <span class="tag to">dvwa</span>
+        <span class="tag tr">metasploitable2</span>
+        <span class="tag ty">rede isolada</span>
+      </div>
+    </div>
+    <div class="time-tag">⏱ 15 min setup</div>
+  </div>
+  <div class="act-body">
+    <div class="obj">
+      <strong>🗺️ TOPOLOGIA</strong>
+      Kali Linux (atacante) → rede <code style="color:var(--green)">pentest-lab</code> → DVWA (alvo web) + Metasploitable2 (alvo sistema). Tudo isolado na máquina local.
+    </div>
+
+    <div class="step">
+      <div class="step-hdr"><div class="step-n">STEP 01</div><div class="step-t">Criar a rede isolada do laboratório</div></div>
+      <div class="term">
+        <div class="term-bar"><div class="dots"><div class="dot r"></div><div class="dot y"></div><div class="dot g"></div></div><span>POWERSHELL — HOST</span></div>
+        <div class="term-body">
+          <div class="cb">
+            <div class="cl"><span class="pr">PS&gt;</span><span class="cm"><span class="kw">docker</span> <span class="sub">network create</span> <span class="fl">--driver</span> <span class="val">bridge</span> <span class="fl">--subnet</span> <span class="ip">192.168.100.0/24</span> <span class="val">pentest-lab</span></span></div>
+            <div class="desc">
+              <span class="hi">network create</span> cria uma rede virtual interna no Docker.<br>
+              <span class="g">--driver bridge</span> usa o driver padrão: containers na mesma rede se enxergam por IP.<br>
+              <span class="c">--subnet 192.168.100.0/24</span> define a faixa de IPs do lab (até 254 hosts).<br>
+              <span class="hi">pentest-lab</span> é o nome da rede — usaremos em todos os containers.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-hdr"><div class="step-n">STEP 02</div><div class="step-t">Subir o alvo web — DVWA (Damn Vulnerable Web App)</div></div>
+      <div class="term">
+        <div class="term-bar"><div class="dots"><div class="dot r"></div><div class="dot y"></div><div class="dot g"></div></div><span>POWERSHELL — HOST</span></div>
+        <div class="term-body">
+          <div class="cb">
+            <div class="cl"><span class="pr">PS&gt;</span><span class="cm"><span class="kw">docker</span> <span class="sub">run</span> <span class="fl">-d</span> <span class="fl">--name</span> <span class="val">alvo-dvwa</span> <span class="fl">--network</span> <span class="val">pentest-lab</span> <span class="fl">--ip</span> <span class="ip">192.168.100.10</span> <span class="fl">-p</span> <span class="val">8081:80</span> <span class="val">vulnerables/web-dvwa</span></span></div>
+            <div class="desc">
+              <span class="g">--network pentest-lab</span> conecta o container à rede isolada do lab.<br>
+              <span class="c">--ip 192.168.100.10</span> fixa o IP do alvo — facilita os exercícios (alunos usam o mesmo IP).<br>
+              <span class="o">-p 8081:80</span> expõe o DVWA no host na porta 8081 — acesse pelo browser em <strong>localhost:8081</strong>.<br>
+              <span class="hi">vulnerables/web-dvwa</span> é a imagem oficial do DVWA (aplicação web cheia de vulnerabilidades intencionais).
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-hdr"><div class="step-n">STEP 03</div><div class="step-t">Subir o alvo de sistema — Metasploitable 2</div></div>
+      <div class="term">
+        <div class="term-bar"><div class="dots"><div class="dot r"></div><div class="dot y"></div><div class="dot g"></div></div><span>POWERSHELL — HOST</span></div>
+        <div class="term-body">
+          <div class="cb">
+            <div class="cl"><span class="pr">PS&gt;</span><span class="cm"><span class="kw">docker</span> <span class="sub">run</span> <span class="fl">-d</span> <span class="fl">--name</span> <span class="val">alvo-meta</span> <span class="fl">--network</span> <span class="val">pentest-lab</span> <span class="fl">--ip</span> <span class="ip">192.168.100.20</span> <span class="val">tleemcjr/metasploitable2</span></span></div>
+            <div class="desc">
+              <span class="hi">tleemcjr/metasploitable2</span> é uma versão do Metasploitable2 em container — sistema Linux propositalmente cheio de vulnerabilidades clássicas como vsftpd backdoor, Samba, UnrealIRCd e outros.<br>
+              <span class="c">IP fixo: 192.168.100.20</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-hdr"><div class="step-n">STEP 04</div><div class="step-t">Subir o Kali Linux (atacante)</div></div>
+      <div class="term">
+        <div class="term-bar"><div class="dots"><div class="dot r"></div><div class="dot y"></div><div class="dot g"></div></div><span>POWERSHELL — HOST</span></div>
+        <div class="term-body">
+          <div class="cb">
+            <div class="cl"><span class="pr">PS&gt;</span><span class="cm"><span class="kw">docker</span> <span class="sub">run</span> <span class="fl">-it</span> <span class="fl">--name</span> <span class="val">kali-atacante</span> <span class="fl">--network</span> <span class="val">pentest-lab</span> <span class="fl">--ip</span> <span class="ip">192.168.100.5</span> <span class="val">kalilinux/kali-rolling</span> <span class="sub">bash</span></span></div>
+            <div class="desc">
+              <span class="hi">kalilinux/kali-rolling</span> é a imagem oficial do Kali Linux, sempre atualizada.<br>
+              <span class="g">--network pentest-lab</span> garante que o Kali enxergue os dois alvos pelo IP.<br>
+              <span class="c">-it bash</span> abre o terminal interativo dentro do Kali — você já cai dentro do container pronto para usar.
+            </div>
+          </div>
+          <div class="out g">root@kali-atacante:/#  ← você está dentro do Kali Linux!</div>
+        </div>
+      </div>
+      <div class="tip"><strong>💡 DICA</strong>Abra <strong>3 abas do PowerShell</strong>: uma para cada container (DVWA, Metasploitable, Kali). Fica mais fácil de gerenciar durante a aula.</div>
+    </div>
+
+    <div class="step">
+      <div class="step-hdr"><div class="step-n">STEP 05</div><div class="step-t">Instalar as ferramentas no Kali</div></div>
+      <div class="term">
+        <div class="term-bar"><div class="dots"><div class="dot r"></div><div class="dot y"></div><div class="dot g"></div></div><span>DENTRO DO KALI — root@kali-atacante</span></div>
+        <div class="term-body">
+          <div class="cb">
+            <div class="cl"><span class="pr">root@kali#</span><span class="cm"><span class="sub">apt update</span> <span class="fl">-qq</span> <span class="fl">&&</span> <span class="sub">apt install</span> <span class="fl">-y</span> <span class="val">nmap nikto dirb whatweb curl netcat-openbsd</span></span></div>
+            <div class="desc">
+              Instala todas as ferramentas usadas na atividade:<br>
+              <span class="g">nmap</span> — scanner de portas e serviços &nbsp;|&nbsp;
+              <span class="c">nikto</span> — scanner de vulnerabilidades web &nbsp;|&nbsp;
+              <span class="o">dirb</span> — descoberta de diretórios ocultos<br>
+              <span class="hi">whatweb</span> — fingerprint de tecnologias web &nbsp;|&nbsp;
+              <span class="hi">curl</span> — requisições HTTP manuais &nbsp;|&nbsp;
+              <span class="hi">netcat</span> — teste de portas e conexões
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ═══════════ ATIVIDADE — RECONHECIMENTO ═══════════ -->
+<div class="section-title">FASE 1 — RECONHECIMENTO COM NMAP</div>
+
+<div class="act">
+  <div class="act-header">
+    <div class="act-num">01</div>
+    <div class="act-info">
+      <h2>Varredura de Portas e Fingerprint de Serviços</h2>
+      <p>Use o nmap para descobrir quais portas estão abertas nos alvos, quais serviços estão rodando e suas versões.</p>
+      <div class="act-tags">
+        <span class="tag tg">nmap</span>
+        <span class="tag tc">port scan</span>
+        <span class="tag to">service detection</span>
+        <span class="tag ty">OS fingerprint</span>
+      </div>
+    </div>
+    <div class="time-tag">⏱ 20 min</div>
+  </div>
+  <div class="act-body">
+    <div class="obj">
+      <strong>🎯 OBJETIVO</strong>
+      Mapear completamente a superfície de ataque dos dois alvos: portas abertas, serviços, versões e sistema operacional.
+    </div>
+
+    <div class="step">
+      <div class="step-hdr"><div class="step-n">1.1</div><div class="step-t">Varredura básica — descobrir portas abertas</div></div>
+      <div class="term">
+        <div class="term-bar"><div class="dots"><div class="dot r"></div><div class="dot y"></div><div class="dot g"></div></div><span>KALI — root@kali-atacante</span></div>
+        <div class="term-body">
+          <div class="cb">
+            <div class="cl"><span class="pr">root@kali#</span><span class="cm"><span class="kw">nmap</span> <span class="ip">192.168.100.20</span></span></div>
+            <div class="desc">Varredura padrão: testa as 1000 portas TCP mais comuns. Rápida para ter uma visão geral.</div>
+          </div>
+          <div class="cb">
+            <div class="cl"><span class="pr">root@kali#</span><span class="cm"><span class="kw">nmap</span> <span class="fl">-sV</span> <span class="fl">-sC</span> <span class="ip">192.168.100.20</span></span></div>
+            <div class="desc">
+              <span class="g">-sV</span> detecta as <strong>versões</strong> dos serviços em cada porta aberta.<br>
+              <span class="c">-sC</span> roda os <strong>scripts padrão</strong> do nmap (NSE) — busca banners, configurações e info extra.
+            </div>
+          </div>
+          <div class="cb">
+            <div class="cl"><span class="pr">root@kali#</span><span class="cm"><span class="kw">nmap</span> <span class="fl">-sV</span> <span class="fl">-sC</span> <span class="fl">-O</span> <span class="fl">-p-</span> <span class="ip">192.168.100.20</span></span></div>
+            <div class="desc">
+              <span class="g">-O</span> tenta detectar o <strong>sistema operacional</strong> do alvo.<br>
+              <span class="c">-p-</span> varre <strong>todas as 65535 portas</strong> (mais lento, mas completo). Use este no relatório final.
+            </div>
+          </div>
+          <div class="cb">
+            <div class="cl"><span class="pr">root@kali#</span><span class="cm"><span class="kw">nmap</span> <span class="fl">-sV</span> <span class="fl">-sC</span> <span class="fl">-oN</span> <span class="val">/tmp/scan-meta.txt</span> <span class="ip">192.168.100.20</span></span></div>
+            <div class="desc"><span class="g">-oN arquivo.txt</span> salva a saída em formato legível no arquivo especificado — essencial para o relatório!</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-hdr"><div class="step-n">1.2</div><div class="step-t">Varredura no alvo web DVWA</div></div>
+      <div class="term">
+        <div class="term-bar"><div class="dots"><div class="dot r"></div><div class="dot y"></div><div class="dot g"></div></div><span>KALI — root@kali-atacante</span></div>
+        <div class="term-body">
+          <div class="cb">
+            <div class="cl"><span class="pr">root@kali#</span><span class="cm"><span class="kw">nmap</span> <span class="fl">-sV</span> <span class="fl">-sC</span> <span class="fl">--script</span> <span class="val">http-headers,http-title,http-methods</span> <span class="fl">-p</span> <span class="val">80,443,8080,8443</span> <span class="ip">192.168.100.10</span></span></div>
+            <div class="desc">
+              <span class="g">--script http-*</span> usa scripts NSE específicos para HTTP:<br>
+              <span class="hi">http-headers</span> — mostra os cabeçalhos HTTP (revela tecnologias, versões de servidor)<br>
+              <span class="hi">http-title</span> — pega o título da página<br>
+              <span class="hi">http-methods</span> — lista métodos permitidos (PUT/DELETE podem ser perigosos)
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PORT REFERENCE TABLE -->
+    <div class="step">
+      <div class="step-hdr"><div class="step-n">REF</div><div class="step-t">Referência — Portas comuns e o que significam</div></div>
+      <table class="port-table">
+        <thead>
+          <tr><th>PORTA</th><th>SERVIÇO</th><th>DESCRIÇÃO</th><th>RISCO POTENCIAL</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>21</td><td>FTP</td><td>Transferência de arquivos</td><td class="vuln">⚠ ALTO — credenciais em texto puro, anonymous login</td></tr>
+          <tr><td>22</td><td>SSH</td><td>Shell remoto seguro</td><td class="warn-text">⚡ MÉDIO — brute force, versões antigas vulneráveis</td></tr>
+          <tr><td>23</td><td>Telnet</td><td>Shell remoto sem criptografia</td><td class="vuln">⚠ CRÍTICO — tudo em texto puro, evitar</td></tr>
+          <tr><td>25</td><td>SMTP</td><td>Envio de e-mail</td><td class="warn-text">⚡ MÉDIO — open relay, enumeração de usuários</td></tr>
+          <tr><td>53</td><td>DNS</td><td>Resolução de nomes</td><td class="warn-text">⚡ MÉDIO — zone transfer, cache poisoning</td></tr>
+          <tr><td>80</td><td>HTTP</td><td>Web sem criptografia</td><td class="vuln">⚠ ALTO — SQLi, XSS, RFI, LFI, sem HTTPS</td></tr>
+          <tr><td>110</td><td>POP3</td><td>Leitura de e-mail</td><td class="warn-text">⚡ MÉDIO — credenciais em texto puro</td></tr>
+          <tr><td>139/445</td><td>SMB/Samba</td><td>Compartilhamento de arquivos Windows/Linux</td><td class="vuln">⚠ CRÍTICO — EternalBlue, WannaCry, null session</td></tr>
+          <tr><td>443</td><td>HTTPS</td><td>Web com criptografia TLS</td><td class="safe">✓ BAIXO — verifique certificado e versão TLS</td></tr>
+          <tr><td>3306</td><td>MySQL</td><td>Banco de dados</td><td class="vuln">⚠ ALTO — acesso remoto exposto, credenciais padrão</td></tr>
+          <tr><td>3389</td><td>RDP</td><td>Área de trabalho remota Windows</td><td class="vuln">⚠ ALTO — BlueKeep, brute force</td></tr>
+          <tr><td>5432</td><td>PostgreSQL</td><td>Banco de dados</td><td class="warn-text">⚡ MÉDIO — acesso remoto exposto</td></tr>
+          <tr><td>6667</td><td>IRC</td><td>Chat IRC</td><td class="vuln">⚠ ALTO — UnrealIRCd backdoor no Metasploitable</td></tr>
+          <tr><td>8080</td><td>HTTP Alt</td><td>Servidor web alternativo</td><td class="warn-text">⚡ MÉDIO — painel admin, Tomcat, Jenkins</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+
+<!-- ═══════════ ATIVIDADE — ANÁLISE WEB ═══════════ -->
+<div class="section-title">FASE 2 — ANÁLISE DE APLICAÇÃO WEB</div>
+
+<div class="act">
+  <div class="act-header">
+    <div class="act-num">02</div>
+    <div class="act-info">
+      <h2>Scanner Web com Nikto, WhatWeb e Dirb</h2>
+      <p>Analise o DVWA com ferramentas específicas para aplicações web: identifique tecnologias, vulnerabilidades e diretórios ocultos.</p>
+      <div class="act-tags">
+        <span class="tag tg">nikto</span>
+        <span class="tag tc">whatweb</span>
+        <span class="tag to">dirb</span>
+        <span class="tag ty">HTTP headers</span>
+      </div>
+    </div>
+    <div class="time-tag">⏱ 25 min</div>
+  </div>
+  <div class="act-body">
+    <div class="obj">
+      <strong>🎯 OBJETIVO</strong>
+      Identificar a stack tecnológica do servidor web, encontrar vulnerabilidades conhecidas e mapear diretórios e arquivos expostos no DVWA.
+    </div>
+
+    <div class="step">
+      <div class="step-hdr"><div class="step-n">2.1</div><div class="step-t">Fingerprint — identificar tecnologias com WhatWeb</div></div>
+      <div class="term">
+        <div class="term-bar"><div class="dots"><div class="dot r"></div><div class="dot y"></div><div class="dot g"></div></div><span>KALI — root@kali-atacante</span></div>
+        <div class="term-body">
+          <div class="cb">
+            <div class="cl"><span class="pr">root@kali#</span><span class="cm"><span class="kw">whatweb</span> <span class="fl">-v</span> <span class="val">http://192.168.100.10</span></span></div>
+            <div class="desc">
+              <span class="hi">whatweb</span> detecta automaticamente: servidor web (Apache/Nginx), linguagem backend (PHP, Python), CMS (WordPress, Joomla), frameworks e versões.<br>
+              <span class="g">-v</span> modo verbose — mostra todos os detalhes encontrados nos cabeçalhos e HTML.
+            </div>
+          </div>
+          <div class="out c">http://192.168.100.10 [200 OK] Apache[2.4.25], PHP[7.0.33], X-Powered-By[PHP/7.0.33]</div>
+        </div>
+      </div>
+      <div class="tip"><strong>💡 O QUE ANOTAR NO RELATÓRIO</strong>Versão do Apache, versão do PHP, cookies de sessão, cabeçalhos de segurança ausentes (X-Frame-Options, Content-Security-Policy, HSTS).</div>
+    </div>
+
+    <div class="step">
+      <div class="step-hdr"><div class="step-n">2.2</div><div class="step-t">Scanner de vulnerabilidades web com Nikto</div></div>
+      <div class="term">
+        <div class="term-bar"><div class="dots"><div class="dot r"></div><div class="dot y"></div><div class="dot g"></div></div><span>KALI — root@kali-atacante</span></div>
+        <div class="term-body">
+          <div class="cb">
+            <div class="cl"><span class="pr">root@kali#</span><span class="cm"><span class="kw">nikto</span> <span class="fl">-h</span> <span class="val">http://192.168.100.10</span> <span class="fl">-o</span> <span class="val">/tmp/nikto-dvwa.txt</span></span></div>
+            <div class="desc">
+              <span class="hi">nikto</span> é um scanner que testa mais de 6700 problemas conhecidos:<br>
+              arquivos perigosos expostos, configurações erradas, versões vulneráveis, métodos HTTP inseguros.<br>
+              <span class="g">-h</span> especifica o host alvo &nbsp;|&nbsp; <span class="c">-o</span> salva o resultado para o relatório.
+            </div>
+          </div>
+          <div class="out y">+ Server: Apache/2.4.25 (Debian)</div>
+          <div class="out r">+ OSVDB-3268: /config/: Directory indexing found.</div>
+          <div class="out r">+ /phpinfo.php: PHP info file found — exposes server configuration</div>
+          <div class="out r">+ Cookie PHPSESSID created without HttpOnly flag</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-hdr"><div class="step-n">2.3</div><div class="step-t">Descoberta de diretórios com Dirb</div></div>
+      <div class="term">
+        <div class="term-bar"><div class="dots"><div class="dot r"></div><div class="dot y"></div><div class="dot g"></div></div><span>KALI — root@kali-atacante</span></div>
+        <div class="term-body">
+          <div class="cb">
+            <div class="cl"><span class="pr">root@kali#</span><span class="cm"><span class="kw">dirb</span> <span class="val">http://192.168.100.10</span> <span class="fl">-o</span> <span class="val">/tmp/dirb-dvwa.txt</span></span></div>
+            <div class="desc">
+              <span class="hi">dirb</span> testa sistematicamente palavras comuns (wordlist) para encontrar diretórios e arquivos que não estão linkados no site mas existem no servidor — como painéis admin, backups, logs.
+            </div>
+          </div>
+          <div class="out g">+ http://192.168.100.10/admin/ (CODE:200|SIZE:1234)</div>
+          <div class="out g">+ http://192.168.100.10/config/ (CODE:200|SIZE:892)</div>
+          <div class="out g">+ http://192.168.100.10/login.php (CODE:200|SIZE:1876)</div>
+        </div>
+      </div>
+      <div class="tip"><strong>💡 DICA — DIRB COM WORDLIST MAIOR</strong>Use <code style="color:var(--green);font-family:'Share Tech Mono',monospace">dirb http://192.168.100.10 /usr/share/dirb/wordlists/big.txt</code> para uma varredura mais completa (demora mais).</div>
+    </div>
+
+    <div class="step">
+      <div class="step-hdr"><div class="step-n">2.4</div><div class="step-t">Inspecionar cabeçalhos HTTP manualmente com Curl</div></div>
+      <div class="term">
+        <div class="term-bar"><div class="dots"><div class="dot r"></div><div class="dot y"></div><div class="dot g"></div></div><span>KALI — root@kali-atacante</span></div>
+        <div class="term-body">
+          <div class="cb">
+            <div class="cl"><span class="pr">root@kali#</span><span class="cm"><span class="kw">curl</span> <span class="fl">-I</span> <span class="val">http://192.168.100.10</span></span></div>
+            <div class="desc">
+              <span class="g">-I</span> busca apenas os <strong>cabeçalhos HTTP</strong> (HEAD request). Revela: versão do servidor, cookies, tecnologias e cabeçalhos de segurança que deveriam estar presentes mas não estão.
+            </div>
+          </div>
+          <div class="out c">HTTP/1.1 200 OK</div>
+          <div class="out c">Server: Apache/2.4.25</div>
+          <div class="out c">X-Powered-By: PHP/7.0.33</div>
+          <div class="out r">← AUSENTE: Strict-Transport-Security</div>
+          <div class="out r">← AUSENTE: X-Content-Type-Options</div>
+          <div class="out r">← AUSENTE: Content-Security-Policy</div>
+        </div>
+      </div>
+      <div class="warn"><strong>⚠️ ATENÇÃO — CABEÇALHOS DE SEGURANÇA</strong>A ausência de cabeçalhos como <strong>HSTS, CSP, X-Frame-Options</strong> são vulnerabilidades reais que devem constar no relatório como achados de baixa/média criticidade.</div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ═══════════ ATIVIDADE — TESTE DE CONECTIVIDADE ═══════════ -->
+<div class="section-title">FASE 3 — TESTE DE CONECTIVIDADE COM NETCAT</div>
+
+<div class="act">
+  <div class="act-header">
+    <div class="act-num">03</div>
+    <div class="act-info">
+      <h2>Banner Grabbing e Teste de Portas com Netcat</h2>
+      <p>Use o netcat para conectar diretamente em portas abertas, ler banners de serviços e confirmar o que o nmap encontrou.</p>
+      <div class="act-tags">
+        <span class="tag tg">netcat</span>
+        <span class="tag tc">banner grabbing</span>
+        <span class="tag to">telnet</span>
+        <span class="tag ty">FTP</span>
+      </div>
+    </div>
+    <div class="time-tag">⏱ 15 min</div>
+  </div>
+  <div class="act-body">
+    <div class="obj">
+      <strong>🎯 OBJETIVO</strong>
+      Conectar manualmente em portas abertas para confirmar serviços, ler banners (que revelam versão e às vezes SO) e testar credenciais padrão.
+    </div>
+
+    <div class="step">
+      <div class="step-hdr"><div class="step-n">3.1</div><div class="step-t">Testar conectividade e pegar banner do FTP</div></div>
+      <div class="term">
+        <div class="term-bar"><div class="dots"><div class="dot r"></div><div class="dot y"></div><div class="dot g"></div></div><span>KALI — root@kali-atacante</span></div>
+        <div class="term-body">
+          <div class="cb">
+            <div class="cl"><span class="pr">root@kali#</span><span class="cm"><span class="kw">nc</span> <span class="fl">-v</span> <span class="ip">192.168.100.20</span> <span class="val">21</span></span></div>
+            <div class="desc">
+              <span class="hi">nc</span> (netcat) conecta diretamente na porta 21 (FTP).<br>
+              <span class="g">-v</span> modo verbose — mostra detalhes da conexão.<br>
+              O servidor responde com um <strong>banner</strong> que revela nome e versão do software FTP.
+            </div>
+          </div>
+          <div class="out g">Connection to 192.168.100.20 21 port [tcp/ftp] succeeded!</div>
+          <div class="out y">220 (vsFTPd 2.3.4)</div>
+          <div class="out r">← vsftpd 2.3.4 tem backdoor conhecida! CVE-2011-2523</div>
+        </div>
+      </div>
+      <div class="warn"><strong>⚠️ ACHADO CRÍTICO — vsftpd 2.3.4 BACKDOOR</strong>Esta versão do FTP tem uma backdoor famosa: ao enviar o usuário <code>:)</code> na porta 21, abre um shell root na porta 6200. Este é um exemplo real de CVE para documentar no relatório!</div>
+    </div>
+
+    <div class="step">
+      <div class="step-hdr"><div class="step-n">3.2</div><div class="step-t">Testar login FTP anônimo</div></div>
+      <div class="term">
+        <div class="term-bar"><div class="dots"><div class="dot r"></div><div class="dot y"></div><div class="dot g"></div></div><span>KALI — root@kali-atacante</span></div>
+        <div class="term-body">
+          <div class="cb">
+            <div class="cl"><span class="pr">root@kali#</span><span class="cm"><span class="kw">ftp</span> <span class="ip">192.168.100.20</span></span></div>
+            <div class="desc">Abre o cliente FTP interativo. Tente o login com usuário <span class="g">anonymous</span> e senha em branco — muitos servidores mal configurados permitem acesso sem autenticação.</div>
+          </div>
+          <div class="out y">Name: anonymous</div>
+          <div class="out y">Password: (enter)</div>
+          <div class="out g">230 Login successful  ← acesso anônimo PERMITIDO!</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-hdr"><div class="step-n">3.3</div><div class="step-t">Banner grabbing em outras portas</div></div>
+      <div class="term">
+        <div class="term-bar"><div class="dots"><div class="dot r"></div><div class="dot y"></div><div class="dot g"></div></div><span>KALI — root@kali-atacante</span></div>
+        <div class="term-body">
+          <div class="cb">
+            <div class="cl"><span class="pr">root@kali#</span><span class="cm"><span class="kw">nc</span> <span class="fl">-v</span> <span class="ip">192.168.100.20</span> <span class="val">22</span></span></div>
+            <div class="desc">Porta 22 (SSH) — o banner revela a versão do OpenSSH. Versões antigas podem ter vulnerabilidades conhecidas.</div>
+          </div>
+          <div class="cb">
+            <div class="cl"><span class="pr">root@kali#</span><span class="cm"><span class="kw">nc</span> <span class="fl">-v</span> <span class="ip">192.168.100.20</span> <span class="val">25</span></span></div>
+            <div class="desc">Porta 25 (SMTP) — o banner do servidor de e-mail. Verifique se permite <em>open relay</em> ou enumeração de usuários com o comando VRFY.</div>
+          </div>
+          <div class="cb">
+            <div class="cl"><span class="pr">root@kali#</span><span class="cm"><span class="kw">echo</span> <span class="val">""</span> <span class="fl">|</span> <span class="kw">nc</span> <span class="fl">-v</span> <span class="fl">-w1</span> <span class="ip">192.168.100.20</span> <span class="val">3306</span></span></div>
+            <div class="desc">Porta 3306 (MySQL) — testa se o banco está acessível remotamente. Se responder, é um achado de segurança!</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ═══════════ RELATÓRIO ═══════════ -->
+<div class="section-title">RELATÓRIO PROFISSIONAL — TEMPLATE</div>
+
+<div class="act">
+  <div class="act-header">
+    <div class="act-num">DOC</div>
+    <div class="act-info">
+      <h2>Relatório de Pentest — Modelo para Entrega</h2>
+      <p>Preencha este relatório com os dados coletados durante a atividade. Siga o formato de relatórios usados por equipes profissionais de segurança.</p>
+      <div class="act-tags">
+        <span class="tag tg">entrega obrigatória</span>
+        <span class="tag tc">formato profissional</span>
+        <span class="tag ty">CVE / CVSS</span>
+      </div>
+    </div>
+  </div>
+  <div class="act-body">
+
+    <div class="report">
+      <div class="report-header">
+        <div class="shield">🛡️</div>
+        <div>
+          <h3>RELATÓRIO DE TESTE DE PENETRAÇÃO</h3>
+          <p>Preencha todos os campos abaixo com base nos resultados da atividade</p>
+        </div>
+      </div>
+      <div class="report-body">
+
+        <!-- SEÇÃO 1 -->
+        <div class="report-section">
+          <h4>1. IDENTIFICAÇÃO</h4>
+          <div class="grid2">
+            <div class="field">
+              <label>Nome do(s) aluno(s)</label>
+              <div class="field-box placeholder">ex: João Silva, Maria Santos</div>
+            </div>
+            <div class="field">
+              <label>Data do teste</label>
+              <div class="field-box placeholder">ex: 23/04/2026</div>
+            </div>
+            <div class="field">
+              <label>Container usado (atacante)</label>
+              <div class="field-box placeholder">ex: kalilinux/kali-rolling</div>
+            </div>
+            <div class="field">
+              <label>Alvo(s) testado(s)</label>
+              <div class="field-box placeholder">ex: DVWA (192.168.100.10), Metasploitable2 (192.168.100.20)</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SEÇÃO 2 -->
+        <div class="report-section">
+          <h4>2. FERRAMENTAS UTILIZADAS</h4>
+          <div class="field">
+            <label>Liste todas as ferramentas usadas e sua finalidade</label>
+            <div class="field-box tall placeholder">
+              ex:<br>
+              • nmap — varredura de portas e detecção de serviços<br>
+              • nikto — scanner de vulnerabilidades web<br>
+              • whatweb — fingerprint de tecnologias<br>
+              • dirb — descoberta de diretórios<br>
+              • netcat — banner grabbing e teste de portas
+            </div>
+          </div>
+        </div>
+
+        <!-- SEÇÃO 3 -->
+        <div class="report-section">
+          <h4>3. PORTAS E SERVIÇOS ENCONTRADOS</h4>
+          <div class="field">
+            <label>Alvo 1 — DVWA (192.168.100.10)</label>
+            <div class="field-box tall placeholder">
+              PORTA | SERVIÇO | VERSÃO | OBSERVAÇÃO<br>
+              ex: 80/tcp | HTTP | Apache 2.4.25 | Servidor web principal<br>
+              ex: 3306/tcp | MySQL | 5.7.x | Banco de dados exposto
+            </div>
+          </div>
+          <div class="field">
+            <label>Alvo 2 — Metasploitable2 (192.168.100.20)</label>
+            <div class="field-box tall placeholder">
+              PORTA | SERVIÇO | VERSÃO | OBSERVAÇÃO<br>
+              ex: 21/tcp | FTP | vsFTPd 2.3.4 | Backdoor conhecida (CVE-2011-2523)<br>
+              ex: 22/tcp | SSH | OpenSSH 4.7p1 | Versão antiga, Debian Lenny
+            </div>
+          </div>
+        </div>
+
+        <!-- SEÇÃO 4 -->
+        <div class="report-section">
+          <h4>4. VULNERABILIDADES ENCONTRADAS</h4>
+          <div class="field">
+            <label>Descreva cada vulnerabilidade encontrada</label>
+            <div class="field-box tall placeholder">
+              ex: [CRÍTICO] vsftpd 2.3.4 Backdoor — CVE-2011-2523<br>
+              Descrição: A versão 2.3.4 do vsftpd contém uma backdoor que abre shell root na porta 6200 ao enviar ":)" como usuário.<br>
+              Impacto: Acesso root remoto sem autenticação.<br>
+              Recomendação: Atualizar para vsftpd 3.x ou desabilitar o serviço FTP.<br><br>
+              ex: [ALTO] Login FTP Anônimo Habilitado<br>
+              Descrição: O servidor FTP aceita conexões sem credenciais...<br>
+              Impacto: Qualquer pessoa pode listar e baixar arquivos...
+            </div>
+          </div>
+        </div>
+
+        <!-- SEÇÃO 5 -->
+        <div class="report-section">
+          <h4>5. CLASSIFICAÇÃO DE SEVERIDADE</h4>
+          <p style="font-size:.8rem;color:var(--muted);margin-bottom:10px;">Marque a criticidade geral dos achados desta atividade:</p>
+          <div class="severity-row">
+            <div class="sev crit">🔴 CRÍTICO</div>
+            <div class="sev high">🟠 ALTO</div>
+            <div class="sev med">🟡 MÉDIO</div>
+            <div class="sev low">🟢 BAIXO</div>
+            <div class="sev info">🔵 INFORMATIVO</div>
+          </div>
+          <div class="field" style="margin-top:12px">
+            <label>Justificativa da classificação</label>
+            <div class="field-box tall placeholder">ex: A presença da backdoor vsftpd 2.3.4 eleva a criticidade do alvo Metasploitable2 para CRÍTICO, pois permite acesso root remoto sem qualquer credencial...</div>
+          </div>
+        </div>
+
+        <!-- SEÇÃO 6 -->
+        <div class="report-section">
+          <h4>6. RECOMENDAÇÕES</h4>
+          <div class="field">
+            <label>O que deveria ser corrigido em um ambiente real</label>
+            <div class="field-box tall placeholder">
+              1. Atualizar todos os serviços para as versões mais recentes<br>
+              2. Desabilitar serviços desnecessários (Telnet, IRC, rlogin)<br>
+              3. Implementar firewall bloqueando portas desnecessárias externamente<br>
+              4. Adicionar cabeçalhos de segurança HTTP (HSTS, CSP, X-Frame-Options)<br>
+              5. Desabilitar login FTP anônimo<br>
+              6. Segregar o banco de dados da camada web (não expor porta 3306)
+            </div>
+          </div>
+        </div>
+
+        <!-- SEÇÃO 7 -->
+        <div class="report-section">
+          <h4>7. CONCLUSÃO</h4>
+          <div class="field">
+            <label>Aprendizados e reflexão sobre o laboratório</label>
+            <div class="field-box tall placeholder">Escreva em suas palavras o que aprendeu nesta atividade, quais ferramentas achou mais úteis, o que te surpreendeu nos resultados e como isso se aplica à segurança de sistemas reais...</div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <hr class="div">
+    <p style="font-size:.8rem;color:var(--muted);margin-bottom:10px;font-family:'Share Tech Mono',monospace;letter-spacing:.05em;">✅ CHECKLIST — ENTREGA DO RELATÓRIO</p>
+    <ul class="cl-list">
+      <li><span>Todos os campos de identificação preenchidos</span></li>
+      <li><span>Todas as ferramentas usadas listadas com sua finalidade</span></li>
+      <li><span>Tabela de portas preenchida para os dois alvos</span></li>
+      <li><span>Pelo menos 3 vulnerabilidades descritas com impacto e CVE (se houver)</span></li>
+      <li><span>Classificação de severidade justificada</span></li>
+      <li><span>Pelo menos 3 recomendações de correção escritas</span></li>
+      <li><span>Arquivos de saída anexados: scan-meta.txt, nikto-dvwa.txt, dirb-dvwa.txt</span></li>
+      <li><span>Conclusão pessoal com reflexão sobre a atividade</span></li>
+    </ul>
+  </div>
+</div>
+
+<!-- ENCERRAMENTO DO LAB -->
+<div class="section-title">ENCERRAMENTO DO LABORATÓRIO</div>
+<div class="act">
+  <div class="act-header">
+    <div class="act-num">END</div>
+    <div class="act-info">
+      <h2>Remover todos os containers e a rede</h2>
+      <p>Sempre finalize o lab removendo tudo para liberar recursos e garantir que nenhum serviço vulnerável continue rodando.</p>
+    </div>
+    <div class="time-tag">⏱ 3 min</div>
+  </div>
+  <div class="act-body">
+    <div class="term">
+      <div class="term-bar"><div class="dots"><div class="dot r"></div><div class="dot y"></div><div class="dot g"></div></div><span>POWERSHELL — HOST</span></div>
+      <div class="term-body">
+        <div class="cb">
+          <div class="cl"><span class="pr">PS&gt;</span><span class="cm"><span class="kw">docker</span> <span class="sub">stop</span> <span class="val">kali-atacante alvo-dvwa alvo-meta</span></span></div>
+          <div class="desc">Para os três containers simultaneamente.</div>
+        </div>
+        <div class="cb">
+          <div class="cl"><span class="pr">PS&gt;</span><span class="cm"><span class="kw">docker</span> <span class="sub">rm</span> <span class="val">kali-atacante alvo-dvwa alvo-meta</span></span></div>
+          <div class="desc">Remove os containers (imagens permanecem para uso futuro).</div>
+        </div>
+        <div class="cb">
+          <div class="cl"><span class="pr">PS&gt;</span><span class="cm"><span class="kw">docker</span> <span class="sub">network rm</span> <span class="val">pentest-lab</span></span></div>
+          <div class="desc">Remove a rede virtual isolada do laboratório.</div>
+        </div>
+        <div class="out g">pentest-lab — lab encerrado com sucesso ✓</div>
+      </div>
+    </div>
+    <div class="warn"><strong>⚠️ IMPORTANTE</strong>Nunca deixe o Metasploitable2 rodando sem supervisão. Ele possui backdoors ativas e qualquer pessoa na mesma rede poderia comprometer a máquina.</div>
+  </div>
+</div>
+
+<div class="footer">
+  Atividade elaborada para fins acadêmicos · Ambiente 100% isolado · Docker + Kali Linux<br>
+  <span>USE ONLY FOR GOOD · HACK THE LAB · NOT THE WORLD</span>
+</div>
+
+</div><!-- /container -->
+</body>
+</html>
